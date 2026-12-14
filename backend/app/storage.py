@@ -46,16 +46,26 @@ def save_uploads(files: list[UploadFile], dest: Path) -> int:
     return sum(1 for p in dest.rglob("*") if p.is_file())
 
 
+def _wrapper_dir(names: list[Path], stem: str) -> str | None:
+    """The folder to strip when every entry sits inside one folder named like the zip ("hw.zip" -> "hw/")."""
+    tops = {p.parts[0] for p in names if len(p.parts) > 1}
+    if len(tops) == 1 and all(len(p.parts) > 1 for p in names):
+        top = tops.pop()
+        if top.lower() == stem.lower():
+            return top
+    return None
+
+
 def _extract_zip(archive: Path, dest: Path) -> int:
     total = 0
     try:
         with zipfile.ZipFile(archive) as zf:
-            for info in zf.infolist():
-                if info.is_dir():
-                    continue
-                rel = safe_relpath(info.filename)
-                if rel is None:
-                    continue
+            entries = [(info, safe_relpath(info.filename)) for info in zf.infolist() if not info.is_dir()]
+            entries = [(info, rel) for info, rel in entries if rel is not None]
+            wrapper = _wrapper_dir([rel for _, rel in entries], archive.stem)
+            for info, rel in entries:
+                if wrapper is not None:
+                    rel = Path(*rel.parts[1:])
                 total += info.file_size
                 _check_size(total)
                 target = dest / rel

@@ -4,12 +4,13 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import jobs
 from ..access import get_assignment, get_course
 from ..db import get_db
 from ..models import Assignment, Check, User
 from ..schemas import AssignmentIn, AssignmentOut, CheckIn, StudentAssignmentOut, StudentCheckOut
 from ..security import current_user, require_teacher
-from ..storage import list_files, resource_dir, save_uploads
+from ..storage import list_files, resource_dir, save_uploads, submission_dir
 
 router = APIRouter(prefix="/api", tags=["assignments"])
 
@@ -17,8 +18,11 @@ router = APIRouter(prefix="/api", tags=["assignments"])
 def _validate_check(c: CheckIn) -> None:
     if c.type == "test" and not str(c.config.get("command", "")).strip():
         raise HTTPException(422, f"Check '{c.name}': a test check needs a command")
-    if c.type == "files" and not c.config.get("paths"):
-        raise HTTPException(422, f"Check '{c.name}': a files check needs at least one path")
+    if c.type == "files":
+        paths = [str(p).strip() for p in c.config.get("paths") or [] if str(p).strip()]
+        if not paths:
+            raise HTTPException(422, f"Check '{c.name}': a files check needs at least one path")
+        c.config = {**c.config, "paths": paths}
     if c.type == "ai_rubric" and not str(c.config.get("instruction", "")).strip():
         raise HTTPException(422, f"Check '{c.name}': an AI rubric check needs an instruction")
 
@@ -95,9 +99,14 @@ def update_assignment(
 @router.delete("/assignments/{assignment_id}")
 def delete_assignment(assignment_id: int, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     a = get_assignment(db, assignment_id, user)
-    db.delete(a)
+    submission_ids = [s.id for s in a.submissions]
+    if any(jobs.is_active(sid) for sid in submission_ids):
+        raise HTTPException(409, "Some submissions are still being graded; try again in a minute")
+    db.delete(a)  # cascades to checks, submissions, their results and questions
     db.commit()
     shutil.rmtree(resource_dir(assignment_id), ignore_errors=True)
+    for sid in submission_ids:
+        shutil.rmtree(submission_dir(sid), ignore_errors=True)
     return {"ok": True}
 
 

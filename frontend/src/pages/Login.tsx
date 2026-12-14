@@ -9,6 +9,7 @@ export default function Login() {
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<Role>('student')
+  const [inviteCode, setInviteCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -17,7 +18,7 @@ export default function Login() {
     setError('')
     setBusy(true)
     try {
-      const body = mode === 'login' ? { email, password } : { email, password, name, role }
+      const body = mode === 'login' ? { email, password } : { email, password, name, role, invite_code: role === 'teacher' ? inviteCode : '' }
       const res = await api.post<{ token: string; user: User }>(`/auth/${mode}`, body)
       signIn(res.token, res.user)
     } catch (err) {
@@ -43,6 +44,9 @@ export default function Login() {
                 <option value="teacher">Teacher</option>
               </select>
             </label>
+            {role === 'teacher' && (
+              <label>Teacher invite code<input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} required /></label>
+            )}
           </>
         )}
         <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>

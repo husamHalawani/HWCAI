@@ -58,6 +58,9 @@ class Assignment(Base):
     checks: Mapped[list["Check"]] = relationship(
         back_populates="assignment", cascade="all, delete-orphan", order_by="Check.position"
     )
+    submissions: Mapped[list["Submission"]] = relationship(
+        back_populates="assignment", cascade="all, delete-orphan"
+    )
 
 
 class Check(Base):
@@ -96,7 +99,7 @@ class Submission(Base):
     released: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
-    assignment: Mapped[Assignment] = relationship()
+    assignment: Mapped[Assignment] = relationship(back_populates="submissions")
     student: Mapped[User] = relationship()
     results: Mapped[list["CheckResult"]] = relationship(cascade="all, delete-orphan")
     questions: Mapped[list["Question"]] = relationship(cascade="all, delete-orphan", order_by="Question.position")

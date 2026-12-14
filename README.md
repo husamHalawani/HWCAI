@@ -34,11 +34,12 @@ docker-compose.yml   Postgres + backend + frontend (nginx) on http://localhost:8
 ## Run with Docker
 
 ```bash
-cp .env.example .env      # set SECRET_KEY and ANTHROPIC_API_KEY
+cp .env.example .env      # set SECRET_KEY, TEACHER_INVITE_CODE and ANTHROPIC_API_KEY
 docker compose up --build
 ```
 
-Open http://localhost:8080, create a teacher account, create a course, and share its join code
+Open http://localhost:8080, create a teacher account (it asks for `TEACHER_INVITE_CODE`; students
+sign up without one), create a course, and share its join code
 with students. Pull the images your test checks use ahead of time (e.g. `docker pull python:3.12-slim`).
 
 ## Run for development (no Docker)
@@ -52,10 +53,10 @@ python -m venv .venv
 pip install -r requirements.txt
 # Without Docker, test checks can only run as plain subprocesses: do this only with trusted code.
 # AI_PROVIDER=mock gives placeholder AI results; set ANTHROPIC_API_KEY and AI_PROVIDER=claude for real grading.
-SANDBOX_MODE=local AI_PROVIDER=mock uvicorn app.main:app --reload
+SANDBOX_MODE=local AI_PROVIDER=mock TEACHER_INVITE_CODE=dev uvicorn app.main:app --reload
 ```
 
-(PowerShell: `$env:SANDBOX_MODE="local"; $env:AI_PROVIDER="mock"; uvicorn app.main:app --reload`)
+(PowerShell: `$env:SANDBOX_MODE="local"; $env:AI_PROVIDER="mock"; $env:TEACHER_INVITE_CODE="dev"; uvicorn app.main:app --reload`)
 
 Frontend:
 
@@ -73,6 +74,7 @@ See [.env.example](.env.example). The main settings:
 
 | Variable | Default | Meaning |
 |---|---|---|
+| `TEACHER_INVITE_CODE` | – | Code required to sign up as a teacher (empty = closed) |
 | `ANTHROPIC_API_KEY` | – | Claude API key for AI grading |
 | `AI_PROVIDER` | `claude` | `claude` or `mock` |
 | `AI_MODEL` | `claude-opus-5-5` | Model used for grading |

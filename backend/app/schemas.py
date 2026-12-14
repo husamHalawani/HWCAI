@@ -14,6 +14,7 @@ class RegisterIn(BaseModel):
     name: str = Field(min_length=1)
     password: str = Field(min_length=6)
     role: Literal["teacher", "student"]
+    invite_code: str = ""
 
     @field_validator("email")
     @classmethod

@@ -6,6 +6,7 @@ grade_answers:  after the student answers, grade the answers -> score
 import logging
 import shutil
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..db import SessionLocal
@@ -14,6 +15,25 @@ from ..storage import resource_dir, submission_dir
 from . import ai, sandbox
 
 log = logging.getLogger("hwcai.pipeline")
+
+
+BUSY_STATUSES = ("queued", "checking", "grading_answers")
+
+
+def recover_interrupted() -> int:
+    """Re-queue submissions left mid-grading by a restart. Call once at startup."""
+    from .. import jobs
+
+    db = SessionLocal()
+    try:
+        stuck = db.scalars(select(Submission).where(Submission.status.in_(BUSY_STATUSES))).all()
+        pending = [(s.id, s.status) for s in stuck]
+    finally:
+        db.close()
+    for sid, status in pending:
+        log.info("re-queuing submission %s (was %s)", sid, status)
+        jobs.submit(grade_answers if status == "grading_answers" else run_checks, sid)
+    return len(pending)
 
 
 def compute_score(sub: Submission) -> float | None:

@@ -12,6 +12,7 @@ os.environ.update(
     AI_PROVIDER="mock",
     SANDBOX_MODE="local",
     JOBS_INLINE="1",
+    TEACHER_INVITE_CODE="staff-code",
 )
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -32,7 +33,7 @@ def auth(token: str) -> dict:
 
 @pytest.fixture(scope="session")
 def teacher(client):
-    r = client.post("/api/auth/register", json={"email": "t@college.edu", "name": "Teacher", "password": "secret1", "role": "teacher"})
+    r = client.post("/api/auth/register", json={"email": "t@college.edu", "name": "Teacher", "password": "secret1", "role": "teacher", "invite_code": "staff-code"})
     assert r.status_code == 200, r.text
     return r.json()["token"]
 

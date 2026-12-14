@@ -1,3 +1,4 @@
+import shutil
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -73,14 +74,17 @@ def submit(
     sub = Submission(assignment_id=assignment_id, student_id=user.id, version=(previous or 0) + 1)
     db.add(sub)
     db.flush()
+    folder = submission_dir(sub.id)
+    # A folder left over from an earlier failed upload must not leak into this submission.
+    shutil.rmtree(folder, ignore_errors=True)
     try:
-        sub.file_count = save_uploads(files, submission_dir(sub.id))
+        sub.file_count = save_uploads(files, folder)
+        if sub.file_count == 0:
+            raise HTTPException(400, "No files were uploaded")
     except Exception:
         db.rollback()
+        shutil.rmtree(folder, ignore_errors=True)
         raise
-    if sub.file_count == 0:
-        db.rollback()
-        raise HTTPException(400, "No files were uploaded")
     db.commit()
     jobs.submit(pipeline.run_checks, sub.id)
     db.refresh(sub)
@@ -155,7 +159,8 @@ def review(submission_id: int, body: ReviewIn, user: User = Depends(require_teac
 def regrade(submission_id: int, user: User = Depends(require_teacher), db: Session = Depends(get_db)):
     """Re-run the automatic checks. Existing follow-up questions and answers are kept."""
     sub = get_submission(db, submission_id, user)
-    if sub.status in ("queued", "checking", "grading_answers"):
+    # A busy status with no live job means the server restarted mid-grading: allow a re-run.
+    if jobs.is_active(sub.id):
         raise HTTPException(400, "Grading is already in progress")
     sub.status = "queued"
     db.commit()

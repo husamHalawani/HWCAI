@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import config
 from .db import init_db
+from .grading import pipeline
 from .routers import assignments, auth, courses, submissions
 
 logging.basicConfig(level=logging.INFO)
@@ -16,6 +17,7 @@ async def lifespan(_app: FastAPI):
     config.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     config.RESOURCE_DIR.mkdir(parents=True, exist_ok=True)
     init_db()
+    pipeline.recover_interrupted()
     yield
 
 

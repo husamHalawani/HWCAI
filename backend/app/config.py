@@ -9,7 +9,9 @@ def _env(name: str, default: str) -> str:
 
 DATABASE_URL = _env("DATABASE_URL", "sqlite:///./hwcai.db")
 SECRET_KEY = _env("SECRET_KEY", "dev-only-secret-change-me-in-production-0000")
-TOKEN_TTL_HOURS = int(_env("TOKEN_TTL_HOURS", "24"))
+# Teachers must enter this code to sign up. Empty = teacher sign-up is closed.
+TEACHER_INVITE_CODE = _env("TEACHER_INVITE_CODE", "")
+TOKEN_TTL_HOURS =int(_env("TOKEN_TTL_HOURS", "24"))
 
 DATA_DIR = Path(_env("DATA_DIR", "./data")).resolve()
 UPLOAD_DIR = DATA_DIR / "submissions"

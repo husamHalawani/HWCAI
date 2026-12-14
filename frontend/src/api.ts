@@ -41,6 +41,8 @@ export interface Submission {
 }
 
 const TOKEN_KEY = 'hwcai.token'
+/** Fired when the server rejects the stored token, so the app can return to the sign-in screen. */
+export const UNAUTHORIZED_EVENT = 'hwcai:unauthorized'
 export const getToken = () => localStorage.getItem(TOKEN_KEY)
 export const setToken = (t: string | null) => (t ? localStorage.setItem(TOKEN_KEY, t) : localStorage.removeItem(TOKEN_KEY))
 
@@ -72,7 +74,10 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     } catch {
       /* not JSON */
     }
-    if (res.status === 401) setToken(null)
+    if (res.status === 401 && token) {
+      setToken(null)
+      window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    }
     throw new ApiError(res.status, message)
   }
   const type = res.headers.get('content-type') ?? ''
@@ -87,10 +92,17 @@ export const api = {
   del: <T>(path: string) => request<T>('DELETE', path),
 }
 
-/** Build multipart form data from picked files, keeping folder structure (webkitRelativePath). */
+/**
+ * Build multipart form data from picked files, keeping folder structure.
+ * For a picked folder, webkitRelativePath starts with the folder's own name ("hw/src/a.py");
+ * that first segment is dropped so the folder's contents land at the submission root.
+ */
 export function filesToForm(files: File[]): FormData {
   const form = new FormData()
-  for (const f of files) form.append('files', f, f.webkitRelativePath || f.name)
+  for (const f of files) {
+    const rel = f.webkitRelativePath ? f.webkitRelativePath.split('/').slice(1).join('/') : ''
+    form.append('files', f, rel || f.name)
+  }
   return form
 }
 

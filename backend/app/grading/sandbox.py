@@ -6,7 +6,9 @@ when the backend itself runs inside a container that talks to the host's Docker 
 
 local mode: a plain subprocess in a temp copy of the files. Only for development on trusted code.
 """
+import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import uuid
@@ -48,17 +50,39 @@ def run(command: str, workdir: Path, image: str | None = None, timeout: int = 60
     raise RuntimeError(f"Unknown SANDBOX_MODE {config.SANDBOX_MODE!r}")
 
 
+def _kill_tree(proc: subprocess.Popen) -> None:
+    """Kill the shell and everything it started, so no child keeps the output pipe open."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True)
+    else:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
 def _run_local(command: str, workdir: Path, timeout: int) -> RunResult:
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(
+        command,
+        shell=True,
+        cwd=workdir,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        errors="replace",
+        **group,
+    )
     try:
-        proc = subprocess.run(
-            command, shell=True, cwd=workdir, capture_output=True, text=True, timeout=timeout, errors="replace"
-        )
-        return RunResult(proc.returncode, _trim(proc.stdout + proc.stderr), False)
-    except subprocess.TimeoutExpired as e:
-        out = (e.stdout or "") + (e.stderr or "")
-        if isinstance(out, bytes):
-            out = out.decode(errors="replace")
-        return RunResult(-1, _trim(out + f"\n[timed out after {timeout}s]"), True)
+        out, _ = proc.communicate(timeout=timeout)
+        return RunResult(proc.returncode, _trim(out or ""), False)
+    except subprocess.TimeoutExpired:
+        _kill_tree(proc)
+        try:
+            out, _ = proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            out = ""
+        return RunResult(-1, _trim((out or "") + f"\n[timed out after {timeout}s]"), True)
 
 
 def _docker(*args: str, timeout: int = 120) -> subprocess.CompletedProcess:

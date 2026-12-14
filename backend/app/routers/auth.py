@@ -1,7 +1,10 @@
+import hmac
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .. import config
 from ..db import get_db
 from ..models import User
 from ..schemas import LoginIn, RegisterIn, TokenOut, UserOut
@@ -12,6 +15,12 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 @router.post("/register", response_model=TokenOut)
 def register(body: RegisterIn, db: Session = Depends(get_db)):
+    if body.role == "teacher":
+        expected = config.TEACHER_INVITE_CODE
+        if not expected:
+            raise HTTPException(403, "Teacher sign-up is closed. Ask the administrator for an invite code.")
+        if not hmac.compare_digest(body.invite_code.strip(), expected):
+            raise HTTPException(403, "Wrong teacher invite code")
     if db.scalar(select(User).where(User.email == body.email)):
         raise HTTPException(409, "An account with this email already exists")
     user = User(email=body.email, name=body.name, password_hash=hash_password(body.password), role=body.role)
