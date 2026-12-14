@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+backend/data/
+backend/hwcai.db
+node_modules/
+frontend/dist/
+backend/data-e2e/
+backend/e2e.db
+backend/data*/
+backend/*.db

@@ -1,0 +1,41 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: hwcai
+      POSTGRES_PASSWORD: hwcai
+      POSTGRES_DB: hwcai
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hwcai"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://hwcai:hwcai@db:5432/hwcai
+      DATA_DIR: /data
+      SANDBOX_MODE: docker
+      CORS_ORIGINS: http://localhost:8080
+    volumes:
+      - appdata:/data
+      # Lets the grader start sandbox containers. Anyone who controls the backend controls
+      # Docker on this host, so run this on a machine dedicated to HWCAI.
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  appdata:
